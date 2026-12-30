@@ -1,57 +1,95 @@
 # RetroSpy SNES Resync
 
-『マリオとワリオ』のSFCマウス入力を取得する、RetroSpy v6.11 の Arduino Nano 用受信コードです。通常は **R2** を使います。
+[English](#english) · [変更履歴](CHANGELOG.md) · [ライセンス](LICENSE)
 
-| 版 | 用途 | マウス入力の処理 |
-| --- | --- | --- |
-| [R2](R2/SNES.cpp) | 推奨版（Hi-Z） | 32ビットが揃ったときに出力。途中で次のLATCHを受けると再同期します。 |
-| [R3](R3/SNES.cpp) | 最新の試作版・実機未確認 | 正常な32ビットに加え、マウス識別後に後半の受信が制限時間に達した場合、条件を満たせば先頭16ビットだけを送ります。 |
+## 概要
 
-## 導入条件
+『マリオとワリオ』のSFCマウス入力を RetroSpy v6.11 で表示するための、Arduino Nano 用受信コードです。既存のスケッチの `SNES.cpp` を差し替えて使います。スケッチ一式や書き込み用の HEX ファイルは含みません。
 
-両方とも既存スケッチの **SNES.cpp 差し替え用** です。単体で書き込めるファームウェア一式やHEXは含みません。
+| 版 | マウスの移動データを最後まで受信できなかった場合 |
+| --- | --- |
+| [R2](R2/SNES.cpp)（推奨） | 途中までのデータを破棄し、次の LATCH から読み直します。 |
+| [R3](R3/SNES.cpp)（試作・実機未確認） | 条件を満たすと、クリック情報を含む先頭16ビットだけを送ります。移動量は含まれません。 |
 
-- Arduino Nano（ATmega328P、16 MHz）、3線式。D3=LATCH、D4=DATA、D6=CLOCK。
-- 既存の RetroSpy v6.11 で firmware.ino の MODE_SNES と common.cpp の D3/D4/D6 の Hi-Z 入力設定を維持します。MODE_2WIRE_SNES は非対応です。
-- シリアル通信は 115200 bps を維持します。
+## 開発の意図・背景
 
-## 差し替えと確認
+SFCマウスの入力は、ボタン情報などを含む前半16ビットと移動量を含む後半16ビットに分かれます。後半の CLOCK を取りこぼすと、足りないビットを次の読み取りから拾ってしまうおそれがあります。R2 は LATCH を区切りにして入力の混在を防ぎます。R3 は移動量を取得できなかったときにもクリックを表示できるかを試す版です。
 
-1. SFCの電源を切り、RetroSpyとシリアルモニターを閉じます。元の SNES.cpp はスケッチフォルダの外に退避します。
-2. 選んだ版の SNES.cpp だけを元の場所にコピーし、Arduino IDE で既存のスケッチ全体を検証して書き込みます。両方の版を同時に入れないでください。
-3. キャラクター選択画面とステージ内で左右クリック、連続移動、停止、画面遷移を確認します。R3で方向表示が点滅したり取得率が下がったりした場合はR2に戻します。
+## 使い方・クイックスタート
 
-R3の16ビット出力には移動量が含まれません。
+対象は **Arduino Nano（ATmega328P、16 MHz）** と3線式の受信回路です。信号線は D3＝LATCH、D4＝DATA、D6＝CLOCK です。Nano Every と2線式には対応しません。
 
-[変更履歴](CHANGELOG.md)
+1. SFC の電源を切り、RetroSpy とシリアルモニターを閉じます。[RetroSpy v6.11 のスケッチ](https://github.com/retrospy/RetroSpy/tree/v6.11/firmware/sketches)一式を用意し、元のファイルをスケッチフォルダーの外にバックアップします。[Arduino のフォルダー名の規則](https://docs.arduino.cc/arduino-cli/sketch-specification/)に合わせ、上流の `sketches` の中身を作業用の `firmware` フォルダーに丸ごとコピーし、`firmware/firmware.ino` を開きます。
+2. [firmware.ino](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/firmware.ino#L7-L18) で動作モードのうち `#define MODE_SNES` だけを有効にします。`SNES.h` の `MODE_2WIRE_SNES`、`common.h` の `DEBUG`、`firmware.ino` の `LAG_FIX` は無効のままにします。
+3. 下記の Hi-Z 設定を確認し、**R2 または R3 のどちらか一方**の `SNES.cpp` で元のファイルを置き換えます。Arduino IDE でボードを Arduino Nano に設定し、スケッチ全体を検証して書き込みます。
+4. RetroSpy で **Nintendo SNES**、Nano のポート、[マウス用スキン](https://github.com/wakky-rta/RetroSpy-SNES-Mouse)を選びます。**Options → Need Lag Fix** はオフにして 115200 bps で通信します。
+5. SFC を起動し、キャラクター選択画面とステージ内で左右のクリック、連続移動、停止、画面遷移を確認します。R3 で方向表示が点滅したり取得率が下がったりした場合は R2 に戻します。
+
+### Hi-Z 入力を設定する
+
+**両版とも `SNES.cpp` 自体はピンの設定を変更しません。** 未変更の [common.cpp](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/common.cpp#L61-L69) は Nano の D2～D6 で内部プルアップを有効にします。Nano の SNES 専用スケッチで、`common_pin_setup()` の D2～D6 を設定するループの直後、同じ条件分岐内の `#endif` の前に次の3行を追加します。すでに3本とも Hi-Z に設定してある場合はそのまま使えます。
+
+```cpp
+pinMode(3, INPUT);
+pinMode(4, INPUT);
+pinMode(6, INPUT);
+```
+
+## 内部処理の詳細
+
+1. **受信開始**　LATCH が High になるのを待ち、割り込み状態を保存して割り込みを止めます。Timer1 を 2 MHz で開始し、通常のタイムアウトを 50,000 カウント（25 ms）に設定します。Timer1 はこの受信処理が専用で使います。
+2. **読み取り**　`capture16()` は `PIND` を連続して読み、CLOCK の立ち下がりを検出したのと同じサンプルから DATA を取得します。受信中に次の LATCH を検出した場合は読み直します。
+3. **データ長の判定**　DATA を反転した論理値で、先頭をビット0とします。ビット0と15が両方1なら破棄し、それ以外でビット15または13が1なら後半16ビットも読みます。通常のパッド入力は16ビットで完了します。
+4. **R3 の例外処理**　ビット15が1、0～7と12～14がすべて0のときだけ、期限を **LATCH 検出から合計5 ms** に短縮します。後半の受信に入る前に期限を過ぎていれば破棄します。後半の受信に失敗し、タイムアウトフラグが立ち、かつ LATCH が Low の場合に限り、前半16ビットを送ります。不完全な移動量は破棄し、ゼロ埋めや前回値の再送は行いません。
+5. **送信**　割り込み状態を復元し、有効なデータを [sendRawData()](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/common.cpp#L113-L124) に渡します。通常出力では入力1ビットを1バイトで表し、16または32バイトの末尾に改行を付けます。
+
+原作は Christopher “Zoggins” Mallery。Copyright © 2020 RetroSpy Technologies. [MIT ライセンス](LICENSE)
 
 ---
 
 # English
 
-## RetroSpy SNES Resync
+[Changelog](CHANGELOG.md#english) · [License](LICENSE)
 
-Arduino Nano receiver code for capturing SNES mouse input in Mario & Wario with RetroSpy v6.11. Use **R2** for normal operation.
+## Overview
 
-| Revision | Status | Mouse input handling |
-| --- | --- | --- |
-| [R2](R2/SNES.cpp) | Recommended with Hi-Z inputs | Emits complete 32-bit packets. Resynchronizes if the next LATCH arrives during capture. |
-| [R3](R3/SNES.cpp) | Latest prototype, unverified on hardware | In addition to normal 32-bit packets, may send just the first 16 bits when a recognized mouse packet times out during the second half and the fallback conditions are met. |
+RetroSpy SNES Resync captures Super NES mouse input in Mario & Wario using an Arduino Nano and RetroSpy v6.11. Each revision replaces `SNES.cpp` in an existing sketch. This repository includes neither a standalone sketch nor a flashable HEX file.
 
-### Requirements
+| Revision | What happens if the movement data is incomplete |
+| --- | --- |
+| [R2](R2/SNES.cpp) (recommended) | Discards the incomplete packet and starts again at the next LATCH. |
+| [R3](R3/SNES.cpp) (experimental, unverified on hardware) | Under specific conditions, sends only the first 16 bits. These include the clicks but carry no movement data. |
 
-Both revisions **replace SNES.cpp** in an existing sketch. Neither includes a complete flashable firmware project or a HEX file.
+## Motivation and background
 
-- Arduino Nano (ATmega328P, 16 MHz), three-wire mode. D3=LATCH, D4=DATA, D6=CLOCK.
-- Keep MODE_SNES in firmware.ino and the D3/D4/D6 Hi-Z input settings in common.cpp in the existing RetroSpy v6.11 project. MODE_2WIRE_SNES is unsupported.
-- Keep the serial rate at 115200 bps.
+The first 16 bits of a mouse report include the buttons. The next 16 bits carry movement. If the receiver misses a CLOCK edge in the second half, it could fill the gap with bits from the next report. R2 uses LATCH to keep reports separate. R3 tests whether clicks can still be displayed when movement data is missing.
 
-### Installation and checks
+## Quick start and usage
 
-1. Power off the console and close RetroSpy and the serial monitor. Back up the original SNES.cpp outside the sketch folder.
-2. Copy only the chosen SNES.cpp into its original location. Verify and upload the entire existing sketch in Arduino IDE. Do not install both revisions together.
-3. Check both clicks, continuous movement, stopping and screen transitions at character selection and during gameplay. Return to R2 if R3 causes direction flicker or a lower capture rate.
+Use an **Arduino Nano (ATmega328P, 16 MHz)** with three signal lines. Connect D3 to LATCH, D4 to DATA and D6 to CLOCK. Nano Every and two-wire mode are unsupported.
 
-R3’s 16-bit output contains no movement data.
+1. Turn off the console and close RetroSpy and the serial monitor. Start with the complete [RetroSpy v6.11 sketch](https://github.com/retrospy/RetroSpy/tree/v6.11/firmware/sketches) and back up the original files outside the sketch directory. To follow [Arduino's sketch naming rules](https://docs.arduino.cc/arduino-cli/sketch-specification/), copy the entire contents of the upstream `sketches` directory to a working folder named `firmware` and open `firmware/firmware.ino`.
+2. Enable only `#define MODE_SNES` among the modes in [firmware.ino](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/firmware.ino#L7-L18). Leave `MODE_2WIRE_SNES` in `SNES.h`, `DEBUG` in `common.h` and `LAG_FIX` in `firmware.ino` disabled.
+3. Check the Hi-Z configuration below. Replace the original `SNES.cpp` with **either R2 or R3**. Select Arduino Nano in Arduino IDE, verify the entire sketch and upload it.
+4. In RetroSpy, select **Nintendo SNES**, the Nano's port and a [mouse skin](https://github.com/wakky-rta/RetroSpy-SNES-Mouse#english). Leave **Options → Need Lag Fix** off for 115200 bps.
+5. Turn on the console. Check both clicks, continuous movement, stopping and screen transitions at character selection and during gameplay. Return to R2 if R3 causes direction flicker or a lower capture rate.
 
-[Changelog](CHANGELOG.md)
+### Configure high-impedance inputs
+
+**Neither revision configures the pins in `SNES.cpp`.** The stock [common.cpp](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/common.cpp#L61-L69) enables internal pull-ups on D2–D6 on the Nano. In your SNES-only Nano sketch, add these lines in `common_pin_setup()` immediately after the D2–D6 loop, before the `#endif` in the same branch. Skip this step if all three inputs are already configured for Hi-Z.
+
+```cpp
+pinMode(3, INPUT);
+pinMode(4, INPUT);
+pinMode(6, INPUT);
+```
+
+## Implementation details
+
+1. **Start of capture.** The receiver waits for LATCH to go high, saves the interrupt state and disables interrupts. It reserves Timer1 for capture and starts it at 2 MHz with a default timeout of 50,000 ticks (25 ms).
+2. **Sampling.** `capture16()` reads `PIND` in bursts and takes DATA from the same sample that detected the falling CLOCK edge. A new LATCH during capture triggers resynchronization.
+3. **Report length.** Bit numbers start at zero and refer to inverted DATA values. The receiver rejects reports with both bits 0 and 15 set. Otherwise, a set bit 15 or 13 requests another 16 bits. A standard gamepad report ends after 16 bits.
+4. **R3 fallback.** Only a header with bit 15 set and bits 0–7 and 12–14 clear gets a shorter deadline of **5 ms total from LATCH detection**. R3 discards the report if that deadline has already elapsed before the second half starts. It sends the first 16 bits alone only if the second half fails, the timeout flag is set and LATCH is low. It discards partial movement without zero-filling or repeating previous values.
+5. **Serial output.** The receiver restores the interrupt state and passes valid data to [sendRawData()](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/common.cpp#L113-L124). Normal output encodes each input bit as one byte and appends a newline after 16 or 32 bytes.
+
+Original author Christopher “Zoggins” Mallery. Copyright © 2020 RetroSpy Technologies. [MIT license](LICENSE)
