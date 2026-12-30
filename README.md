@@ -45,6 +45,11 @@ pinMode(6, INPUT);
 
 原作は Christopher “Zoggins” Mallery。Copyright © 2020 RetroSpy Technologies. [MIT ライセンス](LICENSE)
 
+## 免責事項
+
+- 本プロジェクトの成果物は現状のまま提供されます。ご自身の責任でご利用ください。利用により生じたいかなる損害や不利益についても、法令で認められる範囲で、作者は一切の責任を負わず、補償も行いません。
+- 十分なテストを行っていないため、不具合が残っている可能性があります。不具合をご報告いただいても、返信・調査・修正などの対応ができない場合があります。
+
 ---
 
 # English
@@ -93,3 +98,8 @@ pinMode(6, INPUT);
 5. **Serial output.** The receiver restores the interrupt state and passes valid data to [sendRawData()](https://github.com/retrospy/RetroSpy/blob/v6.11/firmware/sketches/common.cpp#L113-L124). Normal output encodes each input bit as one byte and appends a newline after 16 or 32 bytes.
 
 Original author Christopher “Zoggins” Mallery. Copyright © 2020 RetroSpy Technologies. [MIT license](LICENSE)
+
+## Disclaimer
+
+- This project is provided “as is”. Use it at your own risk. To the extent permitted by applicable law, the author accepts no liability and provides no compensation for any damage, loss or other adverse consequences arising from its use.
+- Testing has been limited, and bugs may remain. The author may be unable to respond to bug reports, investigate issues or provide fixes.
